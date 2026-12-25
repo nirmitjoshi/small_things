@@ -6,20 +6,23 @@ from torch.utils.data import DataLoader, Dataset
 # DataLoader ----------------------------------------------------
 class SlidingWindowDataset(Dataset):
     def __init__(self, token_ids: list[int], context_length: int, stride: int):
-        self.input_ids: list[torch.Tensor] = []
-        self.target_ids: list[torch.Tensor] = []
-
-        for i in range(0, len(token_ids) - context_length, stride):
-            input_chunk = token_ids[i : i + context_length]
-            target_chunk = token_ids[i + 1 : i + 1 + context_length]
-            self.input_ids.append(torch.tensor(input_chunk, dtype=torch.long))
-            self.target_ids.append(torch.tensor(target_chunk, dtype=torch.long))
+        self.tokens = torch.tensor(token_ids, dtype=torch.long)
+        self.context_length = context_length
+        self.stride = stride
+        self.num_samples = len(range(0, len(self.tokens) - context_length, stride))
 
     def __len__(self) -> int:
-        return len(self.input_ids)
+        return self.num_samples
 
     def __getitem__(self, index: int) -> tuple[torch.Tensor, torch.Tensor]:
-        return self.input_ids[index], self.target_ids[index]
+        if index < 0:
+            index += self.num_samples
+        if index < 0 or index >= self.num_samples:
+            raise IndexError(f"index {index} out of range for dataset of length {self.num_samples}")
+        start = index * self.stride
+        input_chunk = self.tokens[start : start + self.context_length]
+        target_chunk = self.tokens[start + 1 : start + 1 + self.context_length]
+        return input_chunk, target_chunk
 
 
 # Assumed input: token_ids from tokenizer.encode()
